@@ -15,9 +15,11 @@ export function newId() {
   return `${Date.now().toString(36)}-${lastNumber}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+export const START_BACKGROUND = '#fbe9d2'; // Cream
+
 export function newPattern(name = '') {
   return {
-    id: newId(), name, printSize: 0, doc: { background: '#efb63c', repeat: 'straight', motifs: [], copies: [] },
+    id: newId(), name, printSize: 0, doc: { background: START_BACKGROUND, repeat: 'half-drop', motifs: [], copies: [] },
   };
 }
 

@@ -5,9 +5,9 @@ import { drawCloth } from './draw.js';
 const QUALITY = 0.92;
 
 export const PRINT_SIZES = [
-  { dpi: 300, cm: 25.4, tile: 3000 },
-  { dpi: 200, cm: 38.1, tile: 3000 },
-  { dpi: 150, cm: 50.8, tile: 3000 },
+  { dpi: 288, cm: 25.4, tile: 2880 },
+  { dpi: 192, cm: 38.1, tile: 2880 },
+  { dpi: 144, cm: 50.8, tile: 2880 },
   { dpi: 150, cm: 25.4, tile: 1500 },
 ];
 

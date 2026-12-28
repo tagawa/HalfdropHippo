@@ -5,7 +5,7 @@ import {
   handles, insideBox, itemsFor, moveItems, pick, resizeItems, selectionBox, settle, turnItems,
 } from './selection.js';
 import {
-  addCopy, addMotif, addProblem, countCopies, createHistory, deleteCopies, duplicateCopies, newId, newPattern,
+  START_BACKGROUND, addCopy, addMotif, addProblem, countCopies, createHistory, deleteCopies, duplicateCopies, newId, newPattern,
   recentColours, removeMotif, replaceMotif,
 } from './pattern.js';
 import { startSize } from './picture.js';
@@ -159,7 +159,7 @@ function repeatDiagram(repeat) {
     return element;
   };
   const svg = make('svg', { viewBox: '0 0 84 68', 'aria-hidden': 'true' });
-  svg.append(make('rect', { width: 84, height: 68, fill: '#efb63c' }));
+  svg.append(make('rect', { width: 84, height: 68, fill: START_BACKGROUND }));
   for (let i = -1; i < 4; i += 1) {
     for (let j = -1; j < 4; j += 1) {
       const { x, y } = cellOffset(repeat, i, j, 28);

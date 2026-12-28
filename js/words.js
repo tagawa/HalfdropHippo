@@ -2,7 +2,7 @@
 export const WORDS = {
   appName: 'HalfdropHippo',
   patternName: 'My pattern',
-  tileSize: '3000 × 3000 px',
+  tileSize: '2880 × 2880 px',
   cloth: 'Your pattern',
 
   startTitle: 'Start your pattern',
