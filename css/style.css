@@ -1,0 +1,145 @@
+/* Colours, sizes and spacing come from the list in notes.md */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body {
+  background: #d9d9d9;
+  color: #1a1a1a;
+  font: 17px/1.5 system-ui, -apple-system, sans-serif;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-text-size-adjust: 100%;
+}
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+h1, h2 { font-size: 20px; line-height: 1.5; font-weight: 700; }
+h3 { font-size: 17px; line-height: 1.5; font-weight: 700; }
+.icons { position: absolute; width: 0; height: 0; }
+svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.card {
+  background: #ffffff;
+  border: 1px solid #6b6b6b;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+  padding: 8px;
+}
+
+button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 64px;
+  min-height: 64px;
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1a1a1a;
+  font: 600 17px/1.25 system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+button:active { background: #e0e0e0; }
+button:focus-visible { outline: 3px solid #1f63c0; outline-offset: 2px; }
+button:disabled { color: #6b6b6b; font-weight: 400; background: #ffffff; }
+button.wide { flex-direction: row; gap: 8px; padding: 8px 16px; }
+button.outlined { border-color: #6b6b6b; }
+button.black, button.main-button { background: #1a1a1a; color: #ffffff; }
+button.black:active, button.main-button:active, button.main-button:disabled { background: #5c5c5c; color: #ffffff; }
+button.main-button { flex-direction: row; gap: 8px; width: 100%; }
+button.main-button, button.large { font-size: 20px; }
+button[aria-expanded="true"], button[aria-pressed="true"] { background: #e0e0e0; border-color: #1a1a1a; box-shadow: inset 0 0 0 1px #1a1a1a; }
+
+/* Pattern screen */
+#pattern, #sheet { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+#cloth, #sheet-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; touch-action: none; }
+#start { position: absolute; top: 50%; left: 50%; width: 560px; max-width: calc(100% - 32px); padding: 32px; transform: translate(-50%, -50%); }
+#start h1 { font-size: 28px; }
+#start p { font-size: 20px; margin-bottom: 24px; }
+#start-buttons { display: flex; gap: 16px; }
+#start-buttons button { flex: 1; }
+
+.title-bar { position: absolute; top: 16px; left: 16px; min-height: 82px; padding: 16px; }
+.title-bar h1 { font-size: 17px; }
+.title-bar p, #selection-text p + p, .row-text p + p { font-size: 16px; color: #5c5c5c; }
+#top-bar, #done-bar { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; }
+#side-bar { position: absolute; top: 50%; left: 16px; display: flex; flex-direction: column; gap: 8px; transform: translateY(-50%); }
+.zoom-bar { position: absolute; bottom: 16px; left: 16px; display: flex; gap: 8px; }
+#selection-bar { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; }
+#selection-text { align-self: center; padding: 0 8px; }
+#selection-name { max-width: 176px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Panels stop above the selection bar, so both can be used */
+.panel { position: absolute; top: 114px; right: 16px; width: 400px; max-height: calc(100% - 228px); display: flex; flex-direction: column; padding: 16px 0; }
+.panel-top { display: flex; align-items: center; justify-content: space-between; padding: 0 16px 8px; }
+.scroll { overflow-y: auto; padding: 0 16px; }
+
+#repeat-choices button, #print-sizes button {
+  flex-direction: row; justify-content: flex-start; gap: 16px; width: 100%; margin-bottom: 8px; border-color: #6b6b6b; text-align: left;
+}
+#repeat-choices button[aria-pressed="true"], #print-sizes button[aria-pressed="true"] { border-color: #1a1a1a; }
+#print-sizes button { padding: 8px 16px; }
+#repeat-choices svg { width: 84px; height: 68px; border-radius: 8px; stroke: none; }
+.choice b { display: block; font-weight: 700; }
+.choice span { display: block; font-weight: 400; font-size: 16px; color: #5c5c5c; }
+
+#motif-list { list-style: none; }
+.row { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.row-text { flex: 1; min-width: 0; }
+.row-text p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-text p:first-child { font-weight: 600; }
+.row button { flex-direction: row; padding: 8px 16px; }
+.thumb { flex: none; width: 64px; height: 64px; border: 1px solid #6b6b6b; border-radius: 8px; }
+#motif-list:not(:empty) + #background-row { border-top: 1px solid #6b6b6b; padding-top: 8px; }
+
+#colour-panel { width: 456px; }
+.colours { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: max-content; gap: 8px; }
+.colours button { justify-content: flex-start; font-weight: 400; font-size: 16px; }
+.colours button[aria-pressed="true"] { font-weight: 700; }
+.colours span:first-child { flex: none; width: 100%; height: 48px; border: 1px solid #6b6b6b; border-radius: 4px; }
+
+/* Motif sheet */
+#paint-bar { position: absolute; top: 50%; left: 16px; display: flex; gap: 8px; transform: translateY(-50%); }
+.column { display: flex; flex-direction: column; gap: 8px; }
+#size-column { justify-content: space-between; align-items: center; text-align: center; font-weight: 600; }
+#paint-swatch { width: 28px; height: 28px; border: 2px solid #1a1a1a; border-radius: 50%; box-shadow: 0 0 0 1px #ffffff; }
+/* A sideways slider turned upright, which works in every Safari */
+#size-slider { position: relative; width: 64px; height: 128px; }
+#size { position: absolute; top: 32px; left: -32px; width: 128px; height: 64px; margin: 0; transform: rotate(-90deg); -webkit-appearance: none; appearance: none; background: transparent; touch-action: none; }
+#size::-webkit-slider-runnable-track { height: 64px; background: transparent; }
+#size::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 56px; margin-top: 4px; border: 0; border-radius: 8px; background: #1a1a1a; }
+/* The track: wide at the top for a large brush */
+#size-slider::before { content: ""; position: absolute; top: 0; left: 12px; width: 40px; height: 128px; background: #9a9a9a; -webkit-clip-path: polygon(0 0, 100% 0, 60% 100%, 40% 100%); clip-path: polygon(0 0, 100% 0, 60% 100%, 40% 100%); }
+/* 16 px clear of the tools, and of the buttons above and below */
+#paint-panel { position: absolute; top: 114px; bottom: 114px; left: 194px; width: 536px; max-width: calc(100% - 210px); display: flex; flex-direction: column; padding: 16px 0; }
+#paint-panel .colours { grid-template-columns: repeat(5, 1fr); margin-bottom: 16px; }
+
+/* Export and save screens */
+.screen { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; gap: 16px; padding: 16px; }
+#export-left { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+#preview { flex: 1; min-height: 0; width: 100%; }
+#export-panel { width: 384px; display: flex; flex-direction: column; padding: 24px; overflow-y: auto; }
+#export-panel h1 { margin-bottom: 8px; }
+#export-panel h2 { margin-top: 8px; font-size: 17px; }
+#file-size { margin-bottom: 16px; color: #5c5c5c; }
+#export-panel .main-button { margin-top: auto; flex: none; }
+
+#save { flex-direction: column; }
+#save-top { display: flex; gap: 16px; }
+#save-text { flex: 1; padding: 8px 24px; }
+#save-text p { font-size: 20px; }
+#save-picture { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+#finished { max-width: 100%; max-height: 100%; border: 1px solid #6b6b6b; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+
+#message { position: fixed; top: 16px; left: 50%; z-index: 1; display: flex; align-items: center; gap: 16px; width: 560px; max-width: calc(100% - 32px); padding: 16px; transform: translateX(-50%); }
+#message p { flex: 1; }
+
+/* Upright, the export panel goes under the cloth */
+@media (orientation: portrait) {
+  #selection-name { max-width: 128px; }
+  #export { flex-direction: column; }
+  #export-panel { width: 100%; }
+}

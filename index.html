@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HalfdropHippo</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./css/style.css">
+<script type="module" src="./js/main.js"></script>
+</head>
+<body>
+<svg class="icons" aria-hidden="true">
+  <symbol id="icon-image" viewBox="0 0 24 24"><path d="M14 4H4v16h16V10M4 17l5-5 4 4 2-2 5 5M19 2v6M16 5h6"/></symbol>
+  <symbol id="icon-undo" viewBox="0 0 24 24"><path d="M8 4 3 9l5 5M3 9h11a5.5 5.5 0 0 1 0 11h-3"/></symbol>
+  <symbol id="icon-redo" viewBox="0 0 24 24"><path d="m16 4 5 5-5 5M21 9H10a5.5 5.5 0 0 0 0 11h3"/></symbol>
+  <symbol id="icon-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="icon-fit" viewBox="0 0 24 24"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></symbol>
+  <symbol id="icon-repeat" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM3 14h7v7H3zM14 7h7v7h-7zM14 3h7M14 18h7v3h-7z"/></symbol>
+  <symbol id="icon-motif" viewBox="0 0 24 24"><path d="M12 21v-9M12 13C6 13 4 10 4 6c5 0 8 2 8 7ZM12 12c0-5 3-8 8-8 0 5-3 8-8 8Z"/></symbol>
+  <symbol id="icon-export" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 13v8h16v-8"/></symbol>
+  <symbol id="icon-duplicate" viewBox="0 0 24 24"><path d="M8 8h13v13H8zM16 4V3H3v13h1"/></symbol>
+  <symbol id="icon-delete" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15"/></symbol>
+  <symbol id="icon-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19zM14 6l4 4"/></symbol>
+  <symbol id="icon-brush" viewBox="0 0 24 24"><path d="M20 3c-5 2-9 6-11 10l3 3c4-2 7-7 8-13ZM8 14c-3 0-4 2-4 4 0 1-1 2-2 2 2 1 8 2 9-3"/></symbol>
+  <symbol id="icon-eraser" viewBox="0 0 24 24"><path d="m3 14 10-10 7 7-9 9H8zM8 9l7 7M11 20h9"/></symbol>
+  <symbol id="icon-done" viewBox="0 0 24 24"><path d="m4 12 6 6L20 6"/></symbol>
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></symbol>
+</svg>
+
+<input type="file" id="file" accept="image/png,image/jpeg" hidden>
+
+<main id="pattern">
+  <canvas id="cloth" role="img" data-label="cloth"></canvas>
+
+  <section id="start" class="card" aria-labelledby="start-title" hidden>
+    <h1 id="start-title" data-word="startTitle"></h1>
+    <p data-word="startText"></p>
+    <div id="start-buttons">
+    <button type="button" class="main-button" id="start-draw"><svg><use href="#icon-motif"/></svg><span data-word="startDraw"></span></button>
+    <button type="button" class="outlined large wide" id="start-add"><svg><use href="#icon-image"/></svg><span data-word="startAdd"></span></button>
+    </div>
+  </section>
+
+  <div id="tools">
+    <header class="card title-bar">
+      <h1 data-word="patternName"></h1>
+      <p data-word="tileSize"></p>
+    </header>
+    <nav id="top-bar" class="card">
+      <button type="button" id="open-repeat" aria-expanded="false"><svg><use href="#icon-repeat"/></svg><span data-word="repeat"></span></button>
+      <button type="button" id="open-motifs" aria-expanded="false"><svg><use href="#icon-motif"/></svg><span data-word="motifs"></span></button>
+      <button type="button" id="open-export"><svg><use href="#icon-export"/></svg><span data-word="export"></span></button>
+    </nav>
+    <div id="side-bar" class="card">
+      <button type="button" id="new-motif" class="black"><svg><use href="#icon-motif"/></svg><span data-word="newMotif"></span></button>
+      <button type="button" id="add-image"><svg><use href="#icon-image"/></svg><span data-word="addImage"></span></button>
+      <button type="button" id="undo"><svg><use href="#icon-undo"/></svg><span data-word="undo"></span></button>
+      <button type="button" id="redo"><svg><use href="#icon-redo"/></svg><span data-word="redo"></span></button>
+    </div>
+    <div class="card zoom-bar">
+      <button type="button" id="zoom-out" class="outlined" data-label="zoomOut"><svg><use href="#icon-minus"/></svg></button>
+      <button type="button" id="fit" class="wide"><svg><use href="#icon-fit"/></svg><span data-word="fit"></span></button>
+      <button type="button" id="zoom-in" class="outlined" data-label="zoomIn"><svg><use href="#icon-plus"/></svg></button>
+    </div>
+    <div id="selection-bar" class="card" hidden>
+      <div id="selection-text"><p id="selection-name" aria-live="polite"></p><p data-word="tapMore"></p></div>
+      <button type="button" id="edit"><svg><use href="#icon-edit"/></svg><span data-word="edit"></span></button>
+      <button type="button" id="duplicate"><svg><use href="#icon-duplicate"/></svg><span data-word="duplicate"></span></button>
+      <button type="button" id="delete"><svg><use href="#icon-delete"/></svg><span data-word="delete"></span></button>
+    </div>
+
+    <section id="repeat-panel" class="card panel" aria-labelledby="repeat-title" hidden>
+      <div class="panel-top"><h2 id="repeat-title" data-word="repeat"></h2><button type="button" class="close wide"><svg><use href="#icon-close"/></svg><span data-word="close"></span></button></div>
+      <div id="repeat-choices" class="scroll"></div>
+    </section>
+    <section id="motifs-panel" class="card panel" aria-labelledby="motifs-title" hidden>
+      <div class="panel-top"><h2 id="motifs-title" data-word="motifs"></h2><button type="button" class="close wide"><svg><use href="#icon-close"/></svg><span data-word="close"></span></button></div>
+      <div class="scroll">
+        <ul id="motif-list"></ul>
+        <div id="background-row" class="row">
+          <span id="background-swatch" class="thumb"></span>
+          <div class="row-text"><p data-word="background"></p><p id="background-name"></p></div>
+          <button type="button" id="change-background" class="outlined" data-label="changeBackground"><span data-word="change"></span></button>
+        </div>
+      </div>
+    </section>
+    <section id="colour-panel" class="card panel" aria-labelledby="colour-title" hidden>
+      <div class="panel-top"><h2 id="colour-title" data-word="backgroundColour"></h2><button type="button" class="close wide"><svg><use href="#icon-close"/></svg><span data-word="close"></span></button></div>
+      <div id="colours" class="scroll colours"></div>
+    </section>
+  </div>
+</main>
+
+<main id="sheet" hidden>
+  <canvas id="sheet-canvas" role="img" data-label="sheet"></canvas>
+  <header class="card title-bar"><h1 id="sheet-title"></h1><p id="sheet-detail"></p></header>
+  <div id="done-bar" class="card">
+    <button type="button" id="done" class="black"><svg><use href="#icon-done"/></svg><span data-word="done"></span></button>
+  </div>
+  <div id="paint-bar" class="card">
+    <div class="column">
+      <button type="button" id="brush"><svg><use href="#icon-brush"/></svg><span data-word="brush"></span></button>
+      <button type="button" id="eraser"><svg><use href="#icon-eraser"/></svg><span data-word="eraser"></span></button>
+      <button type="button" id="paint" aria-expanded="false"><span id="paint-swatch"></span><span data-word="colour"></span></button>
+      <button type="button" id="sheet-undo"><svg><use href="#icon-undo"/></svg><span data-word="undo"></span></button>
+      <button type="button" id="sheet-redo"><svg><use href="#icon-redo"/></svg><span data-word="redo"></span></button>
+    </div>
+    <div class="column" id="size-column">
+      <p><span data-word="size"></span><br><span id="size-number"></span></p>
+      <button type="button" id="size-up" class="outlined" data-label="larger"><svg><use href="#icon-plus"/></svg></button>
+      <div id="size-slider"><input type="range" id="size" min="0" step="1" data-label="size"></div>
+      <button type="button" id="size-down" class="outlined" data-label="smaller"><svg><use href="#icon-minus"/></svg></button>
+    </div>
+  </div>
+  <div class="card zoom-bar">
+    <button type="button" id="sheet-out" class="outlined" data-label="zoomOut"><svg><use href="#icon-minus"/></svg></button>
+    <button type="button" id="sheet-fit" class="wide"><svg><use href="#icon-fit"/></svg><span data-word="fit"></span></button>
+    <button type="button" id="sheet-in" class="outlined" data-label="zoomIn"><svg><use href="#icon-plus"/></svg></button>
+  </div>
+  <section id="paint-panel" class="card" aria-labelledby="paint-title" hidden>
+    <div class="panel-top"><h2 id="paint-title" data-word="colour"></h2><button type="button" id="paint-close" class="wide"><svg><use href="#icon-close"/></svg><span data-word="close"></span></button></div>
+    <div class="scroll">
+      <h3 id="used-title" data-word="usedColours"></h3>
+      <div id="used-colours" class="colours"></div>
+      <h3 data-word="allColours"></h3>
+      <div id="all-colours" class="colours"></div>
+    </div>
+  </section>
+</main>
+
+<main id="export" class="screen" hidden>
+  <div id="export-left">
+    <div class="card"><button type="button" id="export-back" class="wide"><svg><use href="#icon-back"/></svg><span data-word="patternName"></span></button></div>
+    <canvas id="preview" role="img" data-label="clothPreview"></canvas>
+  </div>
+  <section id="export-panel" class="card" aria-labelledby="print-title">
+    <h1 id="print-title" data-word="printSize"></h1>
+    <div id="print-sizes"></div>
+    <h2 data-word="repeatsAlone"></h2>
+    <p id="file-size"></p>
+    <button type="button" class="main-button" id="export-jpg"><svg><use href="#icon-export"/></svg><span data-word="exportJpg"></span></button>
+  </section>
+</main>
+
+<main id="save" class="screen" hidden>
+  <div id="save-top">
+    <div class="card" id="save-text"><h1 data-word="saveTitle"></h1><p data-word="saveText"></p></div>
+    <div class="card"><button type="button" id="save-back" class="outlined wide"><svg><use href="#icon-back"/></svg><span data-word="backToPattern"></span></button></div>
+  </div>
+  <div id="save-picture"><img id="finished" alt=""></div>
+</main>
+
+<div id="message" class="card" role="alert" hidden>
+  <p></p>
+  <button type="button" class="outlined"><span data-word="close"></span></button>
+</div>
+</body>
+</html>
