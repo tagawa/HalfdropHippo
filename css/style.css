@@ -64,7 +64,7 @@ button[aria-expanded="true"], button[aria-pressed="true"] { background: #e0e0e0;
 
 .title-bar { position: absolute; top: 16px; left: 16px; min-height: 82px; padding: 16px; }
 .title-bar h1 { font-size: 17px; }
-.title-bar p, #selection-text p + p, .row-text p + p { font-size: 16px; color: #5c5c5c; }
+.title-bar p, .row-text p + p { font-size: 16px; color: #5c5c5c; }
 #top-bar, #done-bar { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; }
 #side-bar { position: absolute; top: 50%; left: 16px; display: flex; flex-direction: column; gap: 8px; transform: translateY(-50%); }
 .zoom-bar { position: absolute; bottom: 16px; left: 16px; display: flex; gap: 8px; }

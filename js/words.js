@@ -40,7 +40,6 @@ export const WORDS = {
   export: 'Export',
   close: 'Close',
 
-  tapMore: 'Tap others to select too',
   manySelected: (count) => `${count} motifs`,
   duplicate: 'Duplicate',
   delete: 'Delete',

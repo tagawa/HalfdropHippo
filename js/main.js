@@ -234,7 +234,6 @@ function updateControls() {
   if (selected.length) {
     const first = doc.copies.find(({ id }) => id === selected[0].id);
     find('edit').hidden = !motifToEdit();
-    find('tap-more').hidden = selected.length === doc.copies.length; // nothing else to tap
     find('selection-name').textContent = selected.length > 1 ? WORDS.manySelected(selected.length) : motifs.get(first.motif).name;
   }
   pressOnly(find('repeat-choices').children, (button) => button.dataset.repeat === doc.repeat);
