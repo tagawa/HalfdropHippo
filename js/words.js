@@ -26,6 +26,7 @@ export const WORDS = {
   usedColours: 'Colours in this pattern',
   allColours: 'All colours',
   emptyDrawing: 'Nothing is left of this motif. Tap Undo to bring it back, or draw something new.',
+  drawingNotSaved: 'This drawing is not being saved as you go. Tap Done to keep it.',
   drawingFailed: 'The drawing could not be kept. Tap Done to try again.',
 
   addImage: 'Add image',
@@ -39,7 +40,7 @@ export const WORDS = {
   export: 'Export',
   close: 'Close',
 
-  tapMore: 'Tap more to add',
+  tapMore: 'Tap others to select too',
   manySelected: (count) => `${count} motifs`,
   duplicate: 'Duplicate',
   delete: 'Delete',

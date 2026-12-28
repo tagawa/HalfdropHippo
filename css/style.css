@@ -139,7 +139,7 @@ button[aria-expanded="true"], button[aria-pressed="true"] { background: #e0e0e0;
 
 /* Upright, the export panel goes under the cloth */
 @media (orientation: portrait) {
-  #selection-name { max-width: 128px; }
+  #selection-text { max-width: 144px; }
   #export { flex-direction: column; }
   #export-panel { width: 100%; }
 }

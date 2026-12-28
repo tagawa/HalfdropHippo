@@ -28,13 +28,15 @@ function paintStroke(context, stroke) {
   for (let index = 0; index < stroke.points.length - 1; index += 1) paintPiece(context, stroke, index);
 }
 
-export function createDrawing({ width, height }, image) {
+// saved is the strokes of an unfinished drawing
+export function createDrawing({ width, height }, image, saved = []) {
   const [base, canvas] = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width, height }));
   const baseContext = base.getContext('2d');
   const context = canvas.getContext('2d');
   // Whole pixels, or an edited picture would blur a little each time
   const origin = image ? { x: Math.floor((width - image.width) / 2), y: Math.floor((height - image.height) / 2) } : null;
-  const strokes = createStrokeList((stroke) => paintStroke(baseContext, stroke));
+  if (image) baseContext.drawImage(image, origin.x, origin.y);
+  const strokes = createStrokeList((stroke) => paintStroke(baseContext, stroke), saved);
   let live = null;
 
   function repaint() {
@@ -43,7 +45,6 @@ export function createDrawing({ width, height }, image) {
     context.drawImage(base, 0, 0);
     for (const stroke of strokes.strokes()) paintStroke(context, stroke);
   }
-  if (image) baseContext.drawImage(image, origin.x, origin.y);
   repaint();
 
   return {
@@ -61,12 +62,14 @@ export function createDrawing({ width, height }, image) {
     },
     finish() {
       if (live.points.length > 1) paintPiece(context, live, live.points.length - 2);
-      strokes.add(live);
+      const stroke = live;
+      strokes.add(stroke);
       live = null;
+      return stroke;
     },
     cancel() { live = null; repaint(); },
     undo() { strokes.undo(); repaint(); },
-    redo() { paintStroke(context, strokes.redo()); },
+    redo() { const stroke = strokes.redo(); paintStroke(context, stroke); return stroke; },
     // Safari holds the memory until a canvas is emptied
     close() { base.width = 0; canvas.width = 0; },
   };

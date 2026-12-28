@@ -44,7 +44,7 @@ function strokeTwice(context, path, ratio) {
 
 // Marks the four corners of the tile
 export function drawCorners(context, { x, y, tile }, ratio) {
-  const arm = 28 * ratio;
+  const arm = Math.min(28 * ratio, tile / 4); // so they stay apart when zoomed out
   const path = new Path2D();
   for (const [cornerX, across] of [[x, arm], [x + tile, -arm]]) {
     for (const [cornerY, down] of [[y, arm], [y + tile, -arm]]) {

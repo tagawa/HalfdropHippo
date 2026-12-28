@@ -12,8 +12,9 @@ const FIRST_COLOUR = '#4a2145';
 const ZOOM_STEP = 1.25;
 const RING_TIME = 900;
 
-// onColour(hex) is told each time a colour is painted with. onDone(drawing) is told when Done is tapped.
-export function createSheet({ onColour, onDone }) {
+// onColour(hex) is told each time a colour is painted with, onStroke(stroke) and onUndo() what to save,
+// and onDone(drawing) when Done is tapped.
+export function createSheet({ onColour, onStroke, onUndo, onDone }) {
   const canvas = find('sheet-canvas');
   const context = canvas.getContext('2d');
   const sizes = { brush: SIZES.indexOf(36), eraser: SIZES.indexOf(100) };
@@ -116,7 +117,7 @@ export function createSheet({ onColour, onDone }) {
       redraw();
     },
     strokeEnd() {
-      drawing.finish();
+      onStroke(drawing.finish());
       if (tool === 'brush') showUsed(onColour(colour));
       updateControls();
       redraw();
@@ -143,8 +144,8 @@ export function createSheet({ onColour, onDone }) {
   onClick('size-down', () => setSize(sizes[tool] - 1));
   onClick('brush', () => setTool('brush'));
   onClick('eraser', () => setTool('eraser'));
-  onClick('sheet-undo', () => { drawing.undo(); updateControls(); redraw(); });
-  onClick('sheet-redo', () => { drawing.redo(); updateControls(); redraw(); });
+  onClick('sheet-undo', () => { drawing.undo(); onUndo(); updateControls(); redraw(); });
+  onClick('sheet-redo', () => { onStroke(drawing.redo()); updateControls(); redraw(); });
   onClick('sheet-in', () => zoomBy(ZOOM_STEP));
   onClick('sheet-out', () => zoomBy(1 / ZOOM_STEP));
   onClick('sheet-fit', fit);
@@ -158,12 +159,14 @@ export function createSheet({ onColour, onDone }) {
 
   return {
     // motif is the one to edit, or null for a new one. The sheet's screen must be showing.
-    open({ motif, title, detail, cloth, used }) {
+    // strokes is what was already drawn, if the app closed before Done.
+    open({ motif, title, detail, cloth, used, strokes = [] }) {
       background = cloth;
-      drawing = createDrawing(motif ? sheetSize(motif.width, motif.height) : sheetSize(0, 0), motif && motif.pictureFor(Infinity));
+      drawing = createDrawing(motif ? sheetSize(motif.width, motif.height) : sheetSize(0, 0), motif && motif.pictureFor(Infinity), strokes);
       find('sheet-title').textContent = title;
       find('sheet-detail').textContent = detail;
       tool = 'brush';
+      colour = strokes.findLast((stroke) => stroke.colour)?.colour || colour;
       closePanel();
       showUsed(used);
       fitCanvas(canvas);

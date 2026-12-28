@@ -28,20 +28,22 @@ export function curve(points, index) {
 }
 
 // Strokes that can be undone. Older ones go to bake, which paints them in for good.
-export function createStrokeList(bake) {
+export function createStrokeList(bake, saved = []) {
   let done = [];
   let undone = [];
   let baked = false;
+  function add(stroke) {
+    done = [...done, stroke];
+    undone = [];
+    if (done.length > MAX_UNDO) { bake(done[0]); done = done.slice(1); baked = true; }
+  }
+  saved.forEach(add);
   return {
+    add,
     strokes: () => done,
     changed: () => baked || done.length > 0,
     canUndo: () => done.length > 0,
     canRedo: () => undone.length > 0,
-    add(stroke) {
-      done = [...done, stroke];
-      undone = [];
-      if (done.length > MAX_UNDO) { bake(done[0]); done = done.slice(1); baked = true; }
-    },
     undo() { undone.push(done.at(-1)); done = done.slice(0, -1); },
     redo() { const stroke = undone.pop(); done = [...done, stroke]; return stroke; },
   };

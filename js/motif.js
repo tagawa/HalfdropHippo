@@ -63,15 +63,15 @@ async function cutOut(canvas, box, type) {
   return blob;
 }
 
-async function makeRecord(blob, name, type, { width, height }) {
-  return { id: newId(), name, width, height, type, bytes: await blob.arrayBuffer() };
+async function makeRecord(blob, id, name, type, { width, height }) {
+  return { id, name, width, height, type, bytes: await blob.arrayBuffer() };
 }
 
 // Turns a drawing into { record, middle }, or null if nothing is drawn. middle is where the picture's centre was on the sheet.
-export async function recordDrawing(canvas, name) {
+export async function recordDrawing(canvas, id, name) {
   const box = paintedBox(canvas.getContext('2d'), canvas);
   if (!box) return null;
-  const record = await makeRecord(await cutOut(canvas, box, 'image/png'), name, 'image/png', box);
+  const record = await makeRecord(await cutOut(canvas, box, 'image/png'), id, name, 'image/png', box);
   return { record, middle: { x: box.x + box.width / 2, y: box.y + box.height / 2 } };
 }
 
@@ -98,5 +98,5 @@ export async function importFile(file) {
     blob = await cutOut(canvas, box, file.type);
   }
   canvas.width = 0;
-  return makeRecord(blob, file.name.replace(/\.[^.]*$/, '').slice(0, 30), file.type, box);
+  return makeRecord(blob, newId(), file.name.replace(/\.[^.]*$/, '').slice(0, 30), file.type, box);
 }

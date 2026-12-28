@@ -5,15 +5,15 @@ import {
   handles, insideBox, itemsFor, moveItems, pick, resizeItems, selectionBox, settle, turnItems,
 } from './selection.js';
 import {
-  addCopy, addMotif, addProblem, countCopies, createHistory, deleteCopies, duplicateCopies, newPattern, recentColours,
-  removeMotif, replaceMotif,
+  addCopy, addMotif, addProblem, countCopies, createHistory, deleteCopies, duplicateCopies, newId, newPattern,
+  recentColours, removeMotif, replaceMotif,
 } from './pattern.js';
 import { startSize } from './picture.js';
 import { importFile, loadMotif, recordDrawing } from './motif.js';
 import { drawCloth, drawCorners, drawHandles, drawPreview, repeatTile } from './draw.js';
 import { PRINT_SIZES, makeJpg } from './export.js';
 import { listen } from './input.js';
-import { openStore } from './store.js';
+import { openDrawingStore, openStore } from './store.js';
 import { COLOURS } from './colours.js';
 import { WORDS } from './words.js';
 import { createSheet } from './sheet.js';
@@ -100,9 +100,12 @@ async function save() {
       await store.save({ ...pattern, doc: history.current() }, history.current().motifs.map((id) => motifs.get(id)));
     }
     document.body.dataset.saved = 'yes';
+    // Only once the motif is safely in the pattern
+    if (drawingPlaced) { drawingPlaced = false; saveDrawing((drawings) => drawings.clear()); }
   } catch (error) {
     console.warn(error);
-    showMessage(WORDS.notSaved);
+    // On the sheet, exporting is not the way to keep the work
+    showMessage(find('sheet').hidden ? WORDS.notSaved : WORDS.drawingNotSaved);
   }
   saving = false;
 }
@@ -231,6 +234,7 @@ function updateControls() {
   if (selected.length) {
     const first = doc.copies.find(({ id }) => id === selected[0].id);
     find('edit').hidden = !motifToEdit();
+    find('tap-more').hidden = selected.length === doc.copies.length; // nothing else to tap
     find('selection-name').textContent = selected.length > 1 ? WORDS.manySelected(selected.length) : motifs.get(first.motif).name;
   }
   pressOnly(find('repeat-choices').children, (button) => button.dataset.repeat === doc.repeat);
@@ -279,7 +283,30 @@ function showTools() {
 
 // ---------- Drawing a motif ----------
 
+let drawingStore = null; // keeps an unfinished drawing
+let drawingPlaced = false;
+let warned = false;
+let sheetId = null; // becomes the id of the motif
 let editing = null; // the id of the motif on the sheet, or null for a new one
+
+function drawingNotSaved(error) {
+  console.warn(error);
+  if (!warned && !find('sheet').hidden) showMessage(WORDS.drawingNotSaved);
+  warned = true;
+}
+
+// Each write to the drawing's own store goes through here, so the page knows when all of them are done
+let writes = 0;
+function saveDrawing(action) {
+  if (!drawingStore) { drawingNotSaved(new Error('No database')); return; }
+  writes += 1;
+  document.body.dataset.drawing = 'saving';
+  action(drawingStore);
+}
+function drawingSaved() {
+  writes = Math.max(0, writes - 1);
+  if (!writes) document.body.dataset.drawing = 'saved';
+}
 
 // The one motif that is selected, however many copies of it, or null
 function motifToEdit() {
@@ -290,37 +317,51 @@ function motifToEdit() {
 function openSheet(id) {
   const problem = id ? null : addProblem(doc, { motifs: 1, copies: 1 });
   if (problem) { showMessage(WORDS[problem]); return; }
-  editing = id;
-  const motif = id && motifs.get(id);
+  warned = false;
+  drawingPlaced = false;
+  showSheet({ id: newId(), editing: id });
+  saveDrawing((drawings) => drawings.begin({ id: sheetId, editing }));
+}
+
+function showSheet(sheetNow, strokes) {
+  ({ id: sheetId, editing } = sheetNow);
+  const motif = editing && motifs.get(editing);
   openPanel(null);
   showScreen('sheet');
   sheet.open({
     motif,
     title: motif ? WORDS.editNamed(motif.name) : WORDS.newMotif,
-    detail: motif ? WORDS.changesCopies(countCopies(doc, id)) : pattern.name,
+    detail: motif ? WORDS.changesCopies(countCopies(doc, editing)) : pattern.name,
     cloth: doc.background,
     used: pattern.colours || [],
+    strokes,
   });
 }
 
 const sheet = createSheet({
   onColour(hex) {
-    pattern = { ...pattern, colours: recentColours(pattern.colours || [], hex) };
+    if (pattern.colours?.[0] !== hex) {
+      pattern = { ...pattern, colours: recentColours(pattern.colours || [], hex) };
+      save();
+    }
     return pattern.colours;
   },
+  onStroke: (stroke) => saveDrawing((drawings) => drawings.add(stroke)),
+  onUndo: () => saveDrawing((drawings) => drawings.removeLast()),
   async onDone(drawing) {
     if (find('done').disabled) return;
-    if (!drawing.changed()) { closeSheet(); return; }
+    if (!drawing.changed()) { closeSheet(); saveDrawing((drawings) => drawings.clear()); return; }
     find('done').disabled = true;
     find('sheet').inert = true; // no more strokes while the picture is made
     try {
       const name = editing ? motifs.get(editing).name : WORDS.drawingName(doc.motifs.length + 1);
-      const result = await recordDrawing(drawing.canvas, name);
+      const result = await recordDrawing(drawing.canvas, sheetId, name);
       if (result) {
         const motif = await loadMotif(result.record);
         motifs.set(motif.id, motif);
         const { middle } = drawing;
         closeSheet();
+        drawingPlaced = true;
         if (editing) {
           change(replaceMotif(doc, editing, motif.id, motif, { x: result.middle.x - middle.x, y: result.middle.y - middle.y }));
         } else {
@@ -331,6 +372,7 @@ const sheet = createSheet({
         showMessage(WORDS.emptyDrawing);
       } else {
         closeSheet();
+        saveDrawing((drawings) => drawings.clear());
       }
     } catch (error) {
       console.warn(error);
@@ -524,6 +566,20 @@ addEventListener('resize', () => {
 
 // ---------- Start ----------
 
+async function openUnfinished() {
+  try {
+    drawingStore = await openDrawingStore(drawingSaved, (error) => { drawingSaved(); drawingNotSaved(error); });
+    const unfinished = await drawingStore.load();
+    if (!unfinished) return;
+    const { sheet: { id, editing: old }, strokes } = unfinished;
+    // Already placed, if the app closed between saving the pattern and clearing the drawing
+    if (doc.motifs.includes(id) || (old && !doc.motifs.includes(old))) saveDrawing((drawings) => drawings.clear());
+    else showSheet({ id, editing: old }, strokes);
+  } catch (error) {
+    console.warn(error);
+  }
+}
+
 async function start() {
   document.title = WORDS.appName;
   fillWords();
@@ -548,6 +604,7 @@ async function start() {
   resize();
   view = fitView(canvas.clientWidth, canvas.clientHeight);
   updateControls();
+  if (store) await openUnfinished();
   document.body.dataset.ready = 'yes';
 }
 

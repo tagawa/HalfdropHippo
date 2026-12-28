@@ -50,3 +50,42 @@ export async function openStore() {
     },
   };
 }
+
+// The unfinished drawing, in a database of its own. Each stroke is one small record, so saving never holds up the next one.
+// onSaved and onFailed are told after each write.
+export async function openDrawingStore(onSaved, onFailed) {
+  const opening = indexedDB.open('halfdrophippo-drawing', 1);
+  opening.onupgradeneeded = () => {
+    opening.result.createObjectStore('sheet');
+    opening.result.createObjectStore('strokes');
+  };
+  const database = await finished(opening);
+  let count = 0;
+
+  function write(action) {
+    try {
+      const writing = database.transaction(['sheet', 'strokes'], 'readwrite');
+      action(writing.objectStore('strokes'), writing.objectStore('sheet'));
+      writing.oncomplete = onSaved;
+      writing.onabort = () => onFailed(writing.error);
+    } catch (error) {
+      onFailed(error);
+    }
+  }
+
+  return {
+    // { sheet, strokes }, or null if nothing was left unfinished
+    async load() {
+      const reading = database.transaction(['sheet', 'strokes']);
+      const sheet = await finished(reading.objectStore('sheet').get('now'));
+      const strokes = await finished(reading.objectStore('strokes').getAll());
+      count = strokes.length;
+      return sheet && count ? { sheet, strokes } : null;
+    },
+    // sheet is { id, editing }
+    begin(sheet) { count = 0; write((strokes, sheets) => { strokes.clear(); sheets.put(sheet, 'now'); }); },
+    add(stroke) { count += 1; write((strokes) => strokes.put(stroke, count)); },
+    removeLast() { const last = count; count -= 1; write((strokes) => strokes.delete(last)); },
+    clear() { count = 0; write((strokes, sheets) => { strokes.clear(); sheets.clear(); }); },
+  };
+}

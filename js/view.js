@@ -1,7 +1,7 @@
 // The view: where the first tile sits on screen (x, y) and how wide it is (tile), in screen pixels.
 import { TILE } from './repeat.js';
 
-const CLOTH_ZOOM = { smallest: 100, largest: 1500 };
+const CLOTH_ZOOM = { smallest: 40, largest: 1500 };
 export const SHEET_ZOOM = { smallest: 300, largest: 6000 };
 
 export function fitView(width, height) {
