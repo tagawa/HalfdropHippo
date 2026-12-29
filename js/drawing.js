@@ -1,8 +1,18 @@
-// The picture on the motif sheet. Undo paints it again from the strokes, so no copies of the picture are kept.
+// The picture on the motif sheet. Undo paints it again from its steps, so no copies of the picture are kept.
+// A step is a stroke ({ colour, points, stay }) or a fill (see fill.js).
 import { createStrokeList, curve } from './stroke.js';
+import { makeFill } from './fill.js';
 
-function paintPiece(context, { colour, points }, index) {
-  context.globalCompositeOperation = colour ? 'source-over' : 'destination-out'; // no colour: the eraser
+const SQUARE = 256; // how much of the sheet missed() looks at in one go
+const FAINT = 12; // opacity, of 255, that still counts as empty
+
+function modeFor({ colour, stay }) {
+  if (!colour) return 'destination-out'; // the eraser
+  return stay ? 'source-atop' : 'source-over'; // atop never changes how see-through a pixel is
+}
+
+function paintPiece(context, { colour, points, stay }, index) {
+  context.globalCompositeOperation = modeFor({ colour, stay });
   context.strokeStyle = colour || '#000000';
   context.lineCap = 'round';
   curve(points, index).reduce((from, to) => {
@@ -15,8 +25,8 @@ function paintPiece(context, { colour, points }, index) {
   });
 }
 
-function paintDot(context, { colour, points: [{ x, y, width }] }) {
-  context.globalCompositeOperation = colour ? 'source-over' : 'destination-out';
+function paintDot(context, { colour, points: [{ x, y, width }], stay }) {
+  context.globalCompositeOperation = modeFor({ colour, stay });
   context.fillStyle = colour || '#000000';
   context.beginPath();
   context.arc(x, y, width / 2, 0, Math.PI * 2);
@@ -28,22 +38,75 @@ function paintStroke(context, stroke) {
   for (let index = 0; index < stroke.points.length - 1; index += 1) paintPiece(context, stroke, index);
 }
 
-// saved is the strokes of an unfinished drawing
-export function createDrawing({ width, height }, image, saved = []) {
+// Rectangles, because writing pixels would mean reading the whole sheet first
+function paintFill(context, fill) {
+  const { colour, width, runs, edgeAt, edgeColour } = fill;
+  const place = (p) => [p % width, Math.floor(p / width)];
+  context.globalCompositeOperation = 'source-over';
+  context.fillStyle = colour;
+  for (let r = 0; r < runs.length; r += 2) context.fillRect(...place(runs[r]), runs[r + 1], 1);
+  edgeAt.forEach((p, n) => {
+    const levels = edgeColour[n];
+    context.clearRect(...place(p), 1, 1);
+    context.fillStyle = `rgba(${levels & 255},${(levels >>> 8) & 255},${(levels >>> 16) & 255},${(levels >>> 24) / 255})`;
+    context.fillRect(...place(p), 1, 1);
+  });
+}
+
+// Whether no part of a stroke, at its full width, is over colour. Looks one square at a time, and stops at the first match.
+function missesColour(context, stroke) {
+  const { width, height } = context.canvas;
+  const line = [stroke.points[0], ...stroke.points.slice(1).flatMap((_, n) => curve(stroke.points, n))];
+  const near = ({ x, y, width: size }, left, top) => x + size > left && x - size < left + SQUARE && y + size > top && y - size < top + SQUARE;
+  const mask = Object.assign(document.createElement('canvas'), { width: SQUARE, height: SQUARE });
+  const maskContext = mask.getContext('2d', { willReadFrequently: true });
+  maskContext.lineCap = 'round';
+  for (let top = 0; top < height; top += SQUARE) {
+    for (let left = 0; left < width; left += SQUARE) {
+      const close = line.map((point) => near(point, left, top));
+      if (!close.includes(true)) continue;
+      const sheet = context.getImageData(left, top, SQUARE, SQUARE).data;
+      if (!sheet.some((level, at) => at % 4 === 3 && level > FAINT)) continue;
+      maskContext.setTransform(1, 0, 0, 1, 0, 0);
+      maskContext.clearRect(0, 0, SQUARE, SQUARE);
+      maskContext.translate(-left, -top);
+      paintDot(maskContext, { colour: '#000000', points: stroke.points });
+      line.forEach((to, n) => {
+        const from = line[n - 1];
+        if (!from || !(close[n] || close[n - 1])) return;
+        maskContext.lineWidth = (from.width + to.width) / 2;
+        maskContext.beginPath();
+        maskContext.moveTo(from.x, from.y);
+        maskContext.lineTo(to.x, to.y);
+        maskContext.stroke();
+      });
+      const painted = maskContext.getImageData(0, 0, SQUARE, SQUARE).data;
+      if (painted.some((level, at) => at % 4 === 3 && level && sheet[at] > FAINT)) return false;
+    }
+  }
+  return true;
+}
+
+function paintStep(context, step) {
+  if (step.runs) paintFill(context, step);
+  else paintStroke(context, step);
+}
+
+export function createDrawing({ width, height }, image) {
   const [base, canvas] = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width, height }));
   const baseContext = base.getContext('2d');
   const context = canvas.getContext('2d');
   // Whole pixels, or an edited picture would blur a little each time
   const origin = image ? { x: Math.floor((width - image.width) / 2), y: Math.floor((height - image.height) / 2) } : null;
   if (image) baseContext.drawImage(image, origin.x, origin.y);
-  const strokes = createStrokeList((stroke) => paintStroke(baseContext, stroke), saved);
+  const strokes = createStrokeList((step) => paintStep(baseContext, step));
   let live = null;
 
   function repaint() {
     context.globalCompositeOperation = 'source-over';
     context.clearRect(0, 0, width, height);
     context.drawImage(base, 0, 0);
-    for (const stroke of strokes.strokes()) paintStroke(context, stroke);
+    for (const step of strokes.strokes()) paintStep(context, step);
   }
   repaint();
 
@@ -54,7 +117,10 @@ export function createDrawing({ width, height }, image, saved = []) {
     canUndo: strokes.canUndo,
     canRedo: strokes.canRedo,
     changed: strokes.changed,
-    start(colour, point) { live = { colour, points: [point] }; paintDot(context, live); },
+    // Nothing was opened, and nothing drawn that is still there
+    isBlank: () => !origin && !strokes.changed(),
+    // stay: paint only over colour
+    start(colour, point, stay = false) { live = { colour, points: [point], stay }; paintDot(context, live); },
     // A piece is painted once the point after it is known, because the curve depends on it
     extend(point) {
       live.points.push(point);
@@ -69,7 +135,21 @@ export function createDrawing({ width, height }, image, saved = []) {
     },
     cancel() { live = null; repaint(); },
     undo() { strokes.undo(); repaint(); },
-    redo() { const stroke = strokes.redo(); paintStroke(context, stroke); return stroke; },
+    redo() { const step = strokes.redo(); paintStep(context, step); return step; },
+    // { step }, { problem }, or null if there is nothing to do there
+    fill(colour, { x, y }) {
+      const [across, down] = [Math.floor(x), Math.floor(y)];
+      if (across < 0 || down < 0 || across >= width || down >= height) return null;
+      const found = makeFill(context.getImageData(0, 0, width, height), across, down, colour);
+      if (!found || found.problem) return found;
+      paintFill(context, found.fill);
+      strokes.add(found.fill);
+      return { step: found.fill };
+    },
+    // For a drawing that was left unfinished. Call repaint after the last one
+    addSaved: strokes.add,
+    repaint,
+    missed: (stroke) => missesColour(context, stroke),
     // Safari holds the memory until a canvas is emptied
     close() { base.width = 0; canvas.width = 0; },
   };

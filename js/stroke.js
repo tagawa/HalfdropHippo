@@ -3,6 +3,7 @@ export const SIZES = [4, 6, 9, 13, 18, 25, 36, 50, 70, 100, 140, 200, 280, 400];
 
 const STEP = 4;
 const MAX_UNDO = 20;
+const MAX_BYTES = 8e6; // for the fills that can be undone
 
 // A light touch gives a fifth of the size. Full size comes before full force, which is tiring to hold.
 export function widthFor(size, type, pressure) {
@@ -27,17 +28,17 @@ export function curve(points, index) {
   });
 }
 
-// Strokes that can be undone. Older ones go to bake, which paints them in for good.
-export function createStrokeList(bake, saved = []) {
+// Steps that can be undone: strokes and fills. Older ones go to bake, which paints them in for good.
+export function createStrokeList(bake) {
   let done = [];
   let undone = [];
   let baked = false;
+  const tooMany = () => done.length > MAX_UNDO || done.reduce((sum, { bytes = 0 }) => sum + bytes, 0) > MAX_BYTES;
   function add(stroke) {
     done = [...done, stroke];
     undone = [];
-    if (done.length > MAX_UNDO) { bake(done[0]); done = done.slice(1); baked = true; }
+    while (done.length > 1 && tooMany()) { bake(done[0]); done = done.slice(1); baked = true; }
   }
-  saved.forEach(add);
   return {
     add,
     strokes: () => done,

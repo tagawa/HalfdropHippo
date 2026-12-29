@@ -6,19 +6,21 @@ import { SIZES, widthFor } from './stroke.js';
 import { createDrawing } from './drawing.js';
 import { listenDrawing } from './input.js';
 import { COLOURS } from './colours.js';
-import { find, fitCanvas, makeColourButton, onClick, pressOnly } from './dom.js';
+import { WORDS } from './words.js';
+import { find, fitCanvas, hideHint, makeColourButton, onClick, pressOnly, showHint } from './dom.js';
 
 const FIRST_COLOUR = '#4a2145';
 const ZOOM_STEP = 1.25;
 const RING_TIME = 900;
 
-// onColour(hex) is told each time a colour is painted with, onStroke(stroke) and onUndo() what to save,
+// onColour(hex) is told each time a colour is painted with, onStroke(step) and onUndo() what to save,
 // and onDone(drawing) when Done is tapped.
 export function createSheet({ onColour, onStroke, onUndo, onDone }) {
   const canvas = find('sheet-canvas');
   const context = canvas.getContext('2d');
   const sizes = { brush: SIZES.indexOf(36), eraser: SIZES.indexOf(100) };
-  let tool = 'brush';
+  let tool = 'brush'; // or eraser or fill
+  let stay = false; // Stay inside
   let colour = FIRST_COLOUR;
   let drawing = null;
   let background = '';
@@ -26,6 +28,10 @@ export function createSheet({ onColour, onStroke, onUndo, onDone }) {
   let viewAtStart = null;
   let frame = 0;
   let ringUntil = 0;
+  let tapped = null; // where a touch began, while Fill is chosen
+
+  const sized = () => (tool === 'eraser' ? 'eraser' : 'brush');
+  const size = () => SIZES[sizes[sized()]];
 
   function draw() {
     frame = 0;
@@ -42,7 +48,7 @@ export function createSheet({ onColour, onStroke, onUndo, onDone }) {
     // The edge of the sheet, where drawing stops
     outline((path) => path.rect(x, y, width, height), 1);
     if (performance.now() < ringUntil) {
-      outline((path) => path.arc(canvas.width / 2, canvas.height / 2, SIZES[sizes[tool]] * scale / 2, 0, Math.PI * 2), 2);
+      outline((path) => path.arc(canvas.width / 2, canvas.height / 2, size() * scale / 2, 0, Math.PI * 2), 2);
     }
   }
   function outline(addTo, width) {
@@ -59,19 +65,23 @@ export function createSheet({ onColour, onStroke, onUndo, onDone }) {
   }
 
   function updateControls() {
+    const blank = drawing.isBlank();
+    if (blank) stay = false;
+    find('stay-inside').disabled = blank || tool !== 'brush';
+    find('stay-inside').setAttribute('aria-pressed', String(stay));
     find('sheet-undo').disabled = !drawing.canUndo();
     find('sheet-redo').disabled = !drawing.canRedo();
-    find('brush').setAttribute('aria-pressed', String(tool === 'brush'));
-    find('eraser').setAttribute('aria-pressed', String(tool === 'eraser'));
-    find('size-number').textContent = SIZES[sizes[tool]];
-    find('size').value = sizes[tool];
-    find('size').setAttribute('aria-valuetext', SIZES[sizes[tool]]);
+    pressOnly(['brush', 'eraser', 'fill'].map(find), ({ id }) => id === tool);
+    for (const id of ['size', 'size-up', 'size-down']) find(id).disabled = tool === 'fill';
+    find('size-number').textContent = size();
+    find('size').value = sizes[sized()];
+    find('size').setAttribute('aria-valuetext', size());
     find('paint-swatch').style.background = colour;
     pressOnly(document.querySelectorAll('#paint-panel [data-colour]'), (button) => button.dataset.colour === colour);
   }
 
   function setSize(index) {
-    sizes[tool] = Math.min(SIZES.length - 1, Math.max(0, index));
+    sizes[sized()] = Math.min(SIZES.length - 1, Math.max(0, index));
     // A ring in the middle shows how large that is
     ringUntil = performance.now() + RING_TIME;
     setTimeout(redraw, RING_TIME + 20);
@@ -83,7 +93,7 @@ export function createSheet({ onColour, onStroke, onUndo, onDone }) {
 
   function pickColour(hex) {
     colour = hex;
-    setTool('brush');
+    setTool(tool === 'eraser' ? 'brush' : tool);
     closePanel();
     find('paint').focus();
   }
@@ -99,17 +109,31 @@ export function createSheet({ onColour, onStroke, onUndo, onDone }) {
   }
 
   const toPoint = ({ x, y, type, pressure }) => ({
-    ...toCloth(snapView(view, devicePixelRatio), { x, y }), width: widthFor(SIZES[sizes[tool]], type, pressure),
+    ...toCloth(snapView(view, devicePixelRatio), { x, y }), width: widthFor(size(), type, pressure),
   });
   let last = null;
+
+  function fillAt(point) {
+    const found = drawing.fill(colour, toPoint(point));
+    if (!found) return;
+    if (found.problem) { showHint(WORDS[found.problem]); return; }
+    onStroke(found.step);
+    showUsed(onColour(colour));
+    updateControls();
+    redraw();
+  }
+
   listenDrawing(canvas, {
     strokeStart(point) {
       closePanel();
+      hideHint();
+      if (tool === 'fill') { tapped = point; return; }
       last = toPoint(point);
-      drawing.start(tool === 'brush' ? colour : null, last);
+      drawing.start(tool === 'brush' ? colour : null, last, tool === 'brush' && stay);
       redraw();
     },
     strokeMove(point) {
+      if (tapped) return;
       const next = toPoint(point);
       if (next.x === last.x && next.y === last.y) return;
       last = next;
@@ -117,12 +141,19 @@ export function createSheet({ onColour, onStroke, onUndo, onDone }) {
       redraw();
     },
     strokeEnd() {
-      onStroke(drawing.finish());
+      if (tapped) { fillAt(tapped); tapped = null; return; }
+      const stroke = drawing.finish();
+      onStroke(stroke);
+      if (stroke.stay && drawing.missed(stroke)) showHint(WORDS.onlyOverColour);
       if (tool === 'brush') showUsed(onColour(colour));
       updateControls();
       redraw();
     },
-    strokeCancel() { drawing.cancel(); redraw(); },
+    strokeCancel() {
+      if (tapped) { tapped = null; return; } // nothing was painted
+      drawing.cancel();
+      redraw();
+    },
     viewStart() { viewAtStart = view; },
     viewMove(from, to, ratio) { view = moveView(viewAtStart, from, to, ratio, SHEET_ZOOM); redraw(); },
     viewEnd() {},
@@ -140,10 +171,12 @@ export function createSheet({ onColour, onStroke, onUndo, onDone }) {
 
   find('size').max = SIZES.length - 1;
   find('size').addEventListener('input', () => setSize(Number(find('size').value)));
-  onClick('size-up', () => setSize(sizes[tool] + 1));
-  onClick('size-down', () => setSize(sizes[tool] - 1));
+  onClick('size-up', () => setSize(sizes[sized()] + 1));
+  onClick('size-down', () => setSize(sizes[sized()] - 1));
   onClick('brush', () => setTool('brush'));
   onClick('eraser', () => setTool('eraser'));
+  onClick('fill', () => setTool('fill'));
+  onClick('stay-inside', () => { stay = !stay; updateControls(); });
   onClick('sheet-undo', () => { drawing.undo(); onUndo(); updateControls(); redraw(); });
   onClick('sheet-redo', () => { onStroke(drawing.redo()); updateControls(); redraw(); });
   onClick('sheet-in', () => zoomBy(ZOOM_STEP));
@@ -159,21 +192,23 @@ export function createSheet({ onColour, onStroke, onUndo, onDone }) {
 
   return {
     // motif is the one to edit, or null for a new one. The sheet's screen must be showing.
-    // strokes is what was already drawn, if the app closed before Done.
-    open({ motif, title, detail, cloth, used, strokes = [] }) {
+    open({ motif, title, detail, cloth, used }) {
       background = cloth;
-      drawing = createDrawing(motif ? sheetSize(motif.width, motif.height) : sheetSize(0, 0), motif && motif.pictureFor(Infinity), strokes);
+      drawing = createDrawing(motif ? sheetSize(motif.width, motif.height) : sheetSize(0, 0), motif && motif.pictureFor(Infinity));
       find('sheet-title').textContent = title;
       find('sheet-detail').textContent = detail;
       tool = 'brush';
-      colour = strokes.findLast((stroke) => stroke.colour)?.colour || colour;
+      stay = false;
       closePanel();
       showUsed(used);
       fitCanvas(canvas);
       fit();
       updateControls();
     },
-    close() { drawing.close(); drawing = null; },
+    // What was already drawn, if the app closed before Done: each step, then showSaved
+    addSaved(step) { drawing.addSaved(step); colour = step.colour || colour; },
+    showSaved() { drawing.repaint(); updateControls(); redraw(); },
+    close() { hideHint(); drawing.close(); drawing = null; },
     closePanel,
     resize() {
       const size = fitCanvas(canvas);

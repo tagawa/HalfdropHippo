@@ -27,9 +27,23 @@ export function pressOnly(buttons, isPressed) {
   for (const button of buttons) button.setAttribute('aria-pressed', String(isPressed(button)));
 }
 
+let hint = false; // whether the message showing is a hint
 export function showMessage(text) {
+  hint = false;
   find('message').querySelector('p').textContent = text;
   find('message').hidden = false;
+}
+
+// A hint is a message that goes away when the next stroke or fill starts. It never replaces the not-saved warning.
+export function showHint(text) {
+  const keep = !find('message').hidden && find('message').querySelector('p').textContent === WORDS.drawingNotSaved;
+  if (keep) return;
+  showMessage(text);
+  hint = true;
+}
+export function hideHint() {
+  if (hint) find('message').hidden = true;
+  hint = false;
 }
 
 // Gives a canvas one pixel for each pixel of the screen. Returns its size before and now, or null if it is not showing.

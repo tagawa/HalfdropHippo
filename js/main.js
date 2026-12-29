@@ -322,7 +322,7 @@ function openSheet(id) {
   saveDrawing((drawings) => drawings.begin({ id: sheetId, editing }));
 }
 
-function showSheet(sheetNow, strokes) {
+function showSheet(sheetNow) {
   ({ id: sheetId, editing } = sheetNow);
   const motif = editing && motifs.get(editing);
   openPanel(null);
@@ -333,7 +333,6 @@ function showSheet(sheetNow, strokes) {
     detail: motif ? WORDS.changesCopies(countCopies(doc, editing)) : pattern.name,
     cloth: doc.background,
     used: pattern.colours || [],
-    strokes,
   });
 }
 
@@ -570,10 +569,23 @@ async function openUnfinished() {
     drawingStore = await openDrawingStore(drawingSaved, (error) => { drawingSaved(); drawingNotSaved(error); });
     const unfinished = await drawingStore.load();
     if (!unfinished) return;
-    const { sheet: { id, editing: old }, strokes } = unfinished;
+    const { id, editing: old } = unfinished;
     // Already placed, if the app closed between saving the pattern and clearing the drawing
-    if (doc.motifs.includes(id) || (old && !doc.motifs.includes(old))) saveDrawing((drawings) => drawings.clear());
-    else showSheet({ id, editing: old }, strokes);
+    if (doc.motifs.includes(id) || (old && !doc.motifs.includes(old))) {
+      saveDrawing((drawings) => drawings.clear());
+      return;
+    }
+    showSheet(unfinished);
+    find('sheet').inert = true; // until every step is back
+    try {
+      await drawingStore.eachStep(sheet.addSaved);
+      sheet.showSaved();
+    } catch (error) {
+      closeSheet();
+      throw error;
+    } finally {
+      find('sheet').inert = false;
+    }
   } catch (error) {
     console.warn(error);
   }

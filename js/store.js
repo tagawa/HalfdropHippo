@@ -51,7 +51,7 @@ export async function openStore() {
   };
 }
 
-// The unfinished drawing, in a database of its own. Each stroke is one small record, so saving never holds up the next one.
+// The unfinished drawing, in a database of its own. Each step is one small record, so saving never holds up the next one.
 // onSaved and onFailed are told after each write.
 export async function openDrawingStore(onSaved, onFailed) {
   const opening = indexedDB.open('halfdrophippo-drawing', 1);
@@ -60,7 +60,7 @@ export async function openDrawingStore(onSaved, onFailed) {
     opening.result.createObjectStore('strokes');
   };
   const database = await finished(opening);
-  let count = 0;
+  let keys = []; // of the saved steps, in order. One is missing here if it could not be saved
 
   function write(action) {
     try {
@@ -74,18 +74,28 @@ export async function openDrawingStore(onSaved, onFailed) {
   }
 
   return {
-    // { sheet, strokes }, or null if nothing was left unfinished
+    // The sheet, without its steps, or null if nothing was left unfinished
     async load() {
       const reading = database.transaction(['sheet', 'strokes']);
       const sheet = await finished(reading.objectStore('sheet').get('now'));
-      const strokes = await finished(reading.objectStore('strokes').getAll());
-      count = strokes.length;
-      return sheet && count ? { sheet, strokes } : null;
+      keys = await finished(reading.objectStore('strokes').getAllKeys());
+      return sheet && keys.length ? sheet : null;
+    },
+    // Reads one step at a time, because fills are large
+    async eachStep(visit) {
+      for (const key of keys) {
+        const steps = database.transaction('strokes').objectStore('strokes');
+        visit(await finished(steps.get(key)));
+      }
     },
     // sheet is { id, editing }
-    begin(sheet) { count = 0; write((strokes, sheets) => { strokes.clear(); sheets.put(sheet, 'now'); }); },
-    add(stroke) { count += 1; write((strokes) => strokes.put(stroke, count)); },
-    removeLast() { const last = count; count -= 1; write((strokes) => strokes.delete(last)); },
-    clear() { count = 0; write((strokes, sheets) => { strokes.clear(); sheets.clear(); }); },
+    begin(sheet) { keys = []; write((strokes, sheets) => { strokes.clear(); sheets.put(sheet, 'now'); }); },
+    add(step) {
+      const key = (keys.at(-1) || 0) + 1;
+      keys.push(key);
+      write((strokes) => strokes.put(step, key));
+    },
+    removeLast() { const last = keys.pop(); write((strokes) => strokes.delete(last)); },
+    clear() { keys = []; write((strokes, sheets) => { strokes.clear(); sheets.clear(); }); },
   };
 }

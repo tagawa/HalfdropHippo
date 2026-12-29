@@ -26,6 +26,8 @@
   <symbol id="icon-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
   <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19zM14 6l4 4"/></symbol>
   <symbol id="icon-brush" viewBox="0 0 24 24"><path d="M20 3c-5 2-9 6-11 10l3 3c4-2 7-7 8-13ZM8 14c-3 0-4 2-4 4 0 1-1 2-2 2 2 1 8 2 9-3"/></symbol>
+  <symbol id="icon-fill" viewBox="0 0 24 24"><path d="M4 12 12 4l8 8-7 7a2 2 0 0 1-3 0ZM4 12h16M21 16v3"/></symbol>
+  <symbol id="icon-stay-inside" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7 15l9-6"/></symbol>
   <symbol id="icon-eraser" viewBox="0 0 24 24"><path d="m3 14 10-10 7 7-9 9H8zM8 9l7 7M11 20h9"/></symbol>
   <symbol id="icon-done" viewBox="0 0 24 24"><path d="m4 12 6 6L20 6"/></symbol>
   <symbol id="icon-back" viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></symbol>
@@ -99,15 +101,17 @@
   <canvas id="sheet-canvas" role="img" data-label="sheet"></canvas>
   <header class="card title-bar"><h1 id="sheet-title"></h1><p id="sheet-detail"></p></header>
   <div id="done-bar" class="card">
+    <button type="button" id="sheet-undo"><svg><use href="#icon-undo"/></svg><span data-word="undo"></span></button>
+    <button type="button" id="sheet-redo"><svg><use href="#icon-redo"/></svg><span data-word="redo"></span></button>
     <button type="button" id="done" class="black"><svg><use href="#icon-done"/></svg><span data-word="done"></span></button>
   </div>
   <div id="paint-bar" class="card">
     <div class="column">
       <button type="button" id="brush"><svg><use href="#icon-brush"/></svg><span data-word="brush"></span></button>
       <button type="button" id="eraser"><svg><use href="#icon-eraser"/></svg><span data-word="eraser"></span></button>
+      <button type="button" id="fill"><svg><use href="#icon-fill"/></svg><span data-word="fill"></span></button>
       <button type="button" id="paint" aria-expanded="false"><span id="paint-swatch"></span><span data-word="colour"></span></button>
-      <button type="button" id="sheet-undo"><svg><use href="#icon-undo"/></svg><span data-word="undo"></span></button>
-      <button type="button" id="sheet-redo"><svg><use href="#icon-redo"/></svg><span data-word="redo"></span></button>
+      <button type="button" id="stay-inside"><svg><use href="#icon-stay-inside"/></svg><span data-word="stayInside"></span></button>
     </div>
     <div class="column" id="size-column">
       <p><span data-word="size"></span><br><span id="size-number"></span></p>
