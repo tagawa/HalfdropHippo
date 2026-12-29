@@ -3,8 +3,9 @@
 import { createStrokeList, curve } from './stroke.js';
 import { makeFill } from './fill.js';
 
-const SQUARE = 256; // how much of the sheet missed() looks at in one go
+const SQUARE = 256; // how much of the sheet is looked at in one go
 const FAINT = 12; // opacity, of 255, that still counts as empty
+const SEEN = 2; // levels, of 255, that painting the same colour again may change by rounding
 
 function modeFor({ colour, stay }) {
   if (!colour) return 'destination-out'; // the eraser
@@ -53,36 +54,55 @@ function paintFill(context, fill) {
   });
 }
 
-// Whether no part of a stroke, at its full width, is over colour. Looks one square at a time, and stops at the first match.
-function missesColour(context, stroke) {
-  const { width, height } = context.canvas;
-  const line = [stroke.points[0], ...stroke.points.slice(1).flatMap((_, n) => curve(stroke.points, n))];
+// The squares of the sheet that a stroke may touch, one at a time, so a large sheet is never read whole.
+// line is the stroke's curve in short steps, and close says which of them are near this square.
+function* squaresNear({ points }, { width, height }) {
+  const line = [points[0], ...points.slice(1).flatMap((_, n) => curve(points, n))];
   const near = ({ x, y, width: size }, left, top) => x + size > left && x - size < left + SQUARE && y + size > top && y - size < top + SQUARE;
-  const mask = Object.assign(document.createElement('canvas'), { width: SQUARE, height: SQUARE });
-  const maskContext = mask.getContext('2d', { willReadFrequently: true });
-  maskContext.lineCap = 'round';
   for (let top = 0; top < height; top += SQUARE) {
     for (let left = 0; left < width; left += SQUARE) {
       const close = line.map((point) => near(point, left, top));
-      if (!close.includes(true)) continue;
-      const sheet = context.getImageData(left, top, SQUARE, SQUARE).data;
-      if (!sheet.some((level, at) => at % 4 === 3 && level > FAINT)) continue;
-      maskContext.setTransform(1, 0, 0, 1, 0, 0);
-      maskContext.clearRect(0, 0, SQUARE, SQUARE);
-      maskContext.translate(-left, -top);
-      paintDot(maskContext, { colour: '#000000', points: stroke.points });
-      line.forEach((to, n) => {
-        const from = line[n - 1];
-        if (!from || !(close[n] || close[n - 1])) return;
-        maskContext.lineWidth = (from.width + to.width) / 2;
-        maskContext.beginPath();
-        maskContext.moveTo(from.x, from.y);
-        maskContext.lineTo(to.x, to.y);
-        maskContext.stroke();
-      });
-      const painted = maskContext.getImageData(0, 0, SQUARE, SQUARE).data;
-      if (painted.some((level, at) => at % 4 === 3 && level && sheet[at] > FAINT)) return false;
+      if (close.includes(true)) yield { left, top, line, close };
     }
+  }
+}
+
+// Whether a stroke changed anything that can be seen. before is a copy of the sheet from when it began.
+function changedColour(before, context, stroke) {
+  for (const { left, top } of squaresNear(stroke, context.canvas)) {
+    const [old, now] = [before, context].map((each) => each.getImageData(left, top, SQUARE, SQUARE).data);
+    for (let q = 0; q < now.length; q += 4) {
+      const opacity = now[q + 3];
+      if (opacity <= FAINT) continue;
+      for (let c = q; c < q + 3; c += 1) if (Math.abs(now[c] - old[c]) * opacity / 255 > SEEN) return true;
+    }
+  }
+  return false;
+}
+
+// Whether no part of a stroke, at its full width, is over colour
+function missesColour(context, stroke) {
+  const mask = Object.assign(document.createElement('canvas'), { width: SQUARE, height: SQUARE });
+  const maskContext = mask.getContext('2d', { willReadFrequently: true });
+  maskContext.lineCap = 'round';
+  for (const { left, top, line, close } of squaresNear(stroke, context.canvas)) {
+    const sheet = context.getImageData(left, top, SQUARE, SQUARE).data;
+    if (!sheet.some((level, at) => at % 4 === 3 && level > FAINT)) continue;
+    maskContext.setTransform(1, 0, 0, 1, 0, 0);
+    maskContext.clearRect(0, 0, SQUARE, SQUARE);
+    maskContext.translate(-left, -top);
+    paintDot(maskContext, { colour: '#000000', points: stroke.points });
+    line.forEach((to, n) => {
+      const from = line[n - 1];
+      if (!from || !(close[n] || close[n - 1])) return;
+      maskContext.lineWidth = (from.width + to.width) / 2;
+      maskContext.beginPath();
+      maskContext.moveTo(from.x, from.y);
+      maskContext.lineTo(to.x, to.y);
+      maskContext.stroke();
+    });
+    const painted = maskContext.getImageData(0, 0, SQUARE, SQUARE).data;
+    if (painted.some((level, at) => at % 4 === 3 && level && sheet[at] > FAINT)) return false;
   }
   return true;
 }
@@ -101,6 +121,16 @@ export function createDrawing({ width, height }, image) {
   if (image) baseContext.drawImage(image, origin.x, origin.y);
   const strokes = createStrokeList((step) => paintStep(baseContext, step));
   let live = null;
+  let before = null; // a copy of the sheet, while a Stay inside stroke is drawn
+
+  function keepCopy() {
+    before = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
+    before.drawImage(canvas, 0, 0);
+  }
+  function dropCopy() {
+    if (before) before.canvas.width = 0; // Safari holds the memory until a canvas is emptied
+    before = null;
+  }
 
   function repaint() {
     context.globalCompositeOperation = 'source-over';
@@ -120,7 +150,12 @@ export function createDrawing({ width, height }, image) {
     // Nothing was opened, and nothing drawn that is still there
     isBlank: () => !origin && !strokes.changed(),
     // stay: paint only over colour
-    start(colour, point, stay = false) { live = { colour, points: [point], stay }; paintDot(context, live); },
+    start(colour, point, stay = false) {
+      dropCopy();
+      if (stay) keepCopy();
+      live = { colour, points: [point], stay };
+      paintDot(context, live);
+    },
     // A piece is painted once the point after it is known, because the curve depends on it
     extend(point) {
       live.points.push(point);
@@ -133,7 +168,7 @@ export function createDrawing({ width, height }, image) {
       live = null;
       return stroke;
     },
-    cancel() { live = null; repaint(); },
+    cancel() { live = null; dropCopy(); repaint(); },
     undo() { strokes.undo(); repaint(); },
     redo() { const step = strokes.redo(); paintStep(context, step); return step; },
     // { step }, { problem }, or null if there is nothing to do there
@@ -149,8 +184,13 @@ export function createDrawing({ width, height }, image) {
     // For a drawing that was left unfinished. Call repaint after the last one
     addSaved: strokes.add,
     repaint,
-    missed: (stroke) => missesColour(context, stroke),
-    // Safari holds the memory until a canvas is emptied
-    close() { base.width = 0; canvas.width = 0; },
+    // Why the Stay inside stroke that has just finished shows nothing, or null if it does show
+    whyUnseen(stroke) {
+      const changed = changedColour(before, context, stroke);
+      dropCopy();
+      if (changed) return null;
+      return missesColour(context, stroke) ? 'onlyOverColour' : 'sameColour';
+    },
+    close() { dropCopy(); base.width = 0; canvas.width = 0; },
   };
 }

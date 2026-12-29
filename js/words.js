@@ -22,6 +22,7 @@ export const WORDS = {
   fill: 'Fill',
   stayInside: 'Stay inside',
   onlyOverColour: 'Stay inside is on, so the brush paints only over colour. Turn it off to draw somewhere new.',
+  sameColour: 'That’s the same colour as what’s underneath. Choose another colour to see it.',
   fillGap: 'Not filled: the colour would run to the edge of the sheet. Close any gap in the outline, then tap again.',
   fillSpecks: 'Not filled: this area has too many small specks.',
   colour: 'Colour',

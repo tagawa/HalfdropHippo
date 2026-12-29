@@ -144,7 +144,8 @@ export function createSheet({ onColour, onStroke, onUndo, onDone }) {
       if (tapped) { fillAt(tapped); tapped = null; return; }
       const stroke = drawing.finish();
       onStroke(stroke);
-      if (stroke.stay && drawing.missed(stroke)) showHint(WORDS.onlyOverColour);
+      const unseen = stroke.stay && drawing.whyUnseen(stroke);
+      if (unseen) showHint(WORDS[unseen]);
       if (tool === 'brush') showUsed(onColour(colour));
       updateControls();
       redraw();
